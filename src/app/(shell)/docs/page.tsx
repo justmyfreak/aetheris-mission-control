@@ -1,0 +1,45 @@
+import { Topbar } from "@/components/shell/topbar";
+import { Panel } from "@/components/primitives/panel";
+import { listDocs } from "@/lib/data/docs";
+
+export const dynamic = "force-dynamic";
+
+export default async function DocsPage() {
+  const docs = await listDocs();
+
+  return (
+    <>
+      <Topbar
+        title="Docs"
+        subtitle={`${docs.length} ${docs.length === 1 ? "document" : "documents"} indexed`}
+      />
+      <div className="flex-1 space-y-4 overflow-auto p-6">
+        <Panel title="Workspace docs">
+          {docs.length === 0 ? (
+            <p className="font-pixel text-[10px] uppercase tracking-widest text-bone-100/50">
+              — none yet — drop markdown into{" "}
+              <code className="font-mono">workspace/docs/</code>
+            </p>
+          ) : (
+            <ul className="divide-y divide-gold-900/40 font-mono text-[12px]">
+              {docs.map((d) => (
+                <li
+                  key={d.slug}
+                  className="flex items-center justify-between gap-4 py-2"
+                >
+                  <span className="text-bone-100">{d.slug}</span>
+                  <span className="font-pixel text-[9px] uppercase tracking-widest text-bone-100/50">
+                    {(d.size / 1024).toFixed(1)} KB
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        {/* TODO(step-3): full-text search (fuse.js) + tag filter sidebar. */}
+        {/* TODO(step-3): rendered markdown view with react-markdown + remark-gfm. */}
+      </div>
+    </>
+  );
+}
