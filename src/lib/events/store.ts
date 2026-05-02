@@ -49,6 +49,11 @@ export function toLogEvents(events: WorkspaceEvent[], limit?: number): LogEvent[
     id: String(e.id),
     timestamp: e.ts,
     text: e.text,
-    kind: e.action === "unlink" ? "warn" : e.area === "system" ? "info" : "ok",
+    kind:
+      e.action === "unlink" || e.action === "error" || e.action === "disconnect"
+        ? "warn"
+        : e.area === "system" || e.area === "gateway"
+          ? "info"
+          : "ok",
   }));
 }

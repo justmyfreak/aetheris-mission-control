@@ -20,6 +20,52 @@ const NAV: NavLink[] = [
   { label: "Team", href: "/team" },
 ];
 
+type GatewayState =
+  | "idle"
+  | "connecting"
+  | "connected"
+  | "disconnected"
+  | "error";
+
+/**
+ * Polls `/api/gateway/status` so the sidebar can show a second dot for
+ * the gateway WS adapter alongside the workspace SSE dot.
+ *
+ * Polling (vs holding another live connection) is intentional: the SSE
+ * feed already pushes live `gateway:` events into the activity log, so
+ * this is just for the sidebar light. 5s cadence is plenty.
+ */
+function useGatewayStatus(): GatewayState {
+  const [state, setState] = React.useState<GatewayState>("idle");
+
+  React.useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    async function tick(): Promise<void> {
+      try {
+        const res = await fetch("/api/gateway/status", { cache: "no-store" });
+        if (!res.ok) throw new Error(String(res.status));
+        const data = (await res.json()) as { status?: GatewayState };
+        if (!cancelled && data.status) setState(data.status);
+      } catch {
+        if (!cancelled) setState("error");
+      } finally {
+        if (!cancelled) timer = setTimeout(tick, 5_000);
+      }
+    }
+
+    void tick();
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+
+  return state;
+}
+
 /**
  * Persistent left rail. Active state derives from the current pathname so it
  * survives client-side transitions without prop drilling.
@@ -27,8 +73,9 @@ const NAV: NavLink[] = [
 export function Sidebar() {
   const pathname = usePathname() ?? "/";
   const streamStatus = useEventsStatus();
+  const gatewayState = useGatewayStatus();
 
-  const linkLabel =
+  const wsLabel =
     streamStatus === "open"
       ? "workspace: live"
       : streamStatus === "connecting"
@@ -36,12 +83,31 @@ export function Sidebar() {
         : streamStatus === "closed"
           ? "workspace: closed"
           : "workspace: idle";
-  const linkDot =
+  const wsDot =
     streamStatus === "open"
       ? "active"
       : streamStatus === "connecting"
         ? "proposed"
         : "idle";
+
+  const gwLabel =
+    gatewayState === "connected"
+      ? "gateway: live"
+      : gatewayState === "connecting"
+        ? "gateway: linking"
+        : gatewayState === "disconnected"
+          ? "gateway: down"
+          : gatewayState === "error"
+            ? "gateway: error"
+            : "gateway: idle";
+  const gwDot =
+    gatewayState === "connected"
+      ? "active"
+      : gatewayState === "connecting"
+        ? "proposed"
+        : gatewayState === "error" || gatewayState === "disconnected"
+          ? "error"
+          : "idle";
 
   const isActive = (href: string): boolean => {
     if (href === "/") return pathname === "/";
@@ -77,7 +143,14 @@ export function Sidebar() {
 
       <Panel title="System" variant="muted">
         <div className="flex flex-col gap-2 font-mono text-[11px]">
-          <StatusDot status={linkDot as "active" | "idle" | "proposed"} label={linkLabel} />
+          <StatusDot
+            status={wsDot as "active" | "idle" | "proposed"}
+            label={wsLabel}
+          />
+          <StatusDot
+            status={gwDot as "active" | "idle" | "proposed" | "error"}
+            label={gwLabel}
+          />
           <span className="font-pixel text-[8px] uppercase tracking-widest text-bone-100/40">
             sse · /api/events
           </span>
