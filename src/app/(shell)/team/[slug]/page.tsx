@@ -87,10 +87,17 @@ export default async function CrewDetailPage(
             </div>
           </Panel>
 
-          <Panel title="Mandate" className="lg:col-span-2">
+          {/*
+            Source markdown body. Filename-as-title to match the other detail
+            routes; the body owns its own h2 structure (Mandate / Operating
+            style / Boundaries / Tools) so we don't pin a single label on it.
+            Empty body → still render the panel slot (it lives inside the
+            two-column grid) so the Profile card on the left keeps its width.
+          */}
+          <Panel title={`${member.slug}.md`} className="lg:col-span-2">
             {member.body.trim().length === 0 ? (
               <p className="font-pixel text-[10px] uppercase tracking-widest text-bone-100/50">
-                — no mandate written —
+                — no detail prose yet —
               </p>
             ) : (
               <Markdown>{member.body}</Markdown>

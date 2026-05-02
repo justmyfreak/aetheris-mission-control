@@ -124,15 +124,19 @@ export default async function ProjectDetailPage(
           </Panel>
         </div>
 
-        <Panel title="Log">
-          {project.body.trim().length === 0 ? (
-            <p className="font-pixel text-[10px] uppercase tracking-widest text-bone-100/50">
-              — no notes yet —
-            </p>
-          ) : (
+        {/*
+          Source markdown body. Panel is titled with the source filename so it
+          stays consistent with /memory/[slug] and /docs/[slug] — the body
+          itself owns its own h2 structure (Why / Definition of done /
+          Current focus / Log) and shouldn't be shoehorned under one of those
+          labels. When the file is frontmatter-only, the panel is suppressed
+          (Brief + Specs above already say everything there is to say).
+        */}
+        {project.body.trim().length > 0 ? (
+          <Panel title={`${project.slug}.md`}>
             <Markdown>{project.body}</Markdown>
-          )}
-        </Panel>
+          </Panel>
+        ) : null}
 
         <Panel title="Live · this project">
           <LiveEventLog area="projects" limit={30} />
