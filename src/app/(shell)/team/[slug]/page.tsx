@@ -4,9 +4,10 @@ import { Panel } from "@/components/primitives/panel";
 import { Breadcrumb } from "@/components/primitives/breadcrumb";
 import { Markdown } from "@/components/primitives/markdown";
 import { StatusDot } from "@/components/primitives/status-dot";
-import { StatBar } from "@/components/primitives/stat-bar";
 import { LiveEventLog } from "@/components/primitives/live-event-log";
+import { VitalsStrip } from "@/components/team/vitals-strip";
 import { getCrewMember } from "@/lib/data/team";
+import { liveSnapshotForCrew } from "@/lib/events/agent-stats";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,11 @@ export default async function CrewDetailPage(
   const member = await getCrewMember(slug);
   if (!member) notFound();
 
+  // Server-rendered initial vitals snapshot. Returns sessionKey: null for
+  // crew that don't resolve to an agent session — VitalsStrip uses that
+  // as the "no active session" signal.
+  const snapshot = await liveSnapshotForCrew(member.slug);
+
   return (
     <>
       <Topbar
@@ -45,6 +51,9 @@ export default async function CrewDetailPage(
             { label: member.slug },
           ]}
         />
+
+        {/* Live vitals — full-width strip above the profile + body grid. */}
+        <VitalsStrip snapshot={snapshot} />
 
         <div className="grid gap-4 lg:grid-cols-3">
           <Panel
@@ -66,12 +75,6 @@ export default async function CrewDetailPage(
                     persona
                   </span>
                 )}
-              </div>
-
-              {/* TODO(later): real HP/MP from crew workload metrics. */}
-              <div className="space-y-1.5 pt-1">
-                <StatBar variant="hp" label="HP" value={0} max={100} showNumeric={false} />
-                <StatBar variant="mp" label="MP" value={0} max={100} showNumeric={false} />
               </div>
 
               {member.model ? (
@@ -105,8 +108,20 @@ export default async function CrewDetailPage(
           </Panel>
         </div>
 
-        <Panel title="Live · crew activity">
-          <LiveEventLog area="crew" limit={30} />
+        <Panel title={
+          snapshot.sessionKey
+            ? "Live · session activity"
+            : "Live · crew activity"
+        }>
+          {snapshot.sessionKey ? (
+            <LiveEventLog
+              area={["agent", "session"]}
+              sessionKey={snapshot.sessionKey}
+              limit={30}
+            />
+          ) : (
+            <LiveEventLog area="crew" limit={30} />
+          )}
         </Panel>
       </div>
     </>

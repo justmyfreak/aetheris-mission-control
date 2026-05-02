@@ -1,6 +1,13 @@
 import "server-only";
 import { gatewayCall, gatewayConnected } from "./gateway-adapter";
 import { hpForSession, HP_WINDOW_MS } from "./agent-errors";
+import {
+  recentToolsForSession,
+  runStateForSession,
+  lastErrorTsForSession,
+  type RecentToolCall,
+  type RunState,
+} from "./session-activity";
 
 /**
  * Per-agent runtime stats — HP (recent error rate) and MP (context headroom).
@@ -43,6 +50,21 @@ export interface AgentStats {
   contextWindow?: number;
   /** Provider/model in use. */
   model?: string;
+}
+
+/**
+ * Richer per-crew snapshot used by the `/team/[slug]` vitals strip. Same
+ * resolution rules as `AgentStats` (only crew with a real session
+ * resolve), but adds the per-session activity data needed for the live
+ * console: recent tool calls, current run state, last-error timestamp.
+ */
+export interface CrewLiveSnapshot extends AgentStats {
+  /** Last ~20 tool result frames for this session, oldest first. */
+  recentTools: RecentToolCall[];
+  /** Current agent run state derived from lifecycle frames. */
+  runState: RunState;
+  /** Epoch ms of the most recent error, or null when no errors known. */
+  lastErrorTs: number | null;
 }
 
 /** Best-effort context-window lookup for the models we care about. */
@@ -207,4 +229,31 @@ export async function statsForAll(slugs: string[]): Promise<Record<string, Agent
     }
   }
   return out;
+}
+
+/**
+ * Server-rendered initial snapshot for `/team/[slug]` vitals. Combines
+ * `statsForCrew` with the per-session activity ringbuffer. Returns an
+ * empty (but non-null) snapshot when the crew member doesn't resolve to
+ * a session — the UI uses `sessionKey === null` as the "no active
+ * session" signal.
+ */
+export async function liveSnapshotForCrew(
+  slug: string,
+): Promise<CrewLiveSnapshot> {
+  const base = await statsForCrew(slug);
+  if (!base.sessionKey) {
+    return {
+      ...base,
+      recentTools: [],
+      runState: { phase: "idle", ts: 0 },
+      lastErrorTs: null,
+    };
+  }
+  return {
+    ...base,
+    recentTools: recentToolsForSession(base.sessionKey),
+    runState: runStateForSession(base.sessionKey),
+    lastErrorTs: lastErrorTsForSession(base.sessionKey),
+  };
 }

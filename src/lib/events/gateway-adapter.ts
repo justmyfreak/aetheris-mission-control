@@ -6,7 +6,15 @@ import WebSocket from "ws";
 import { publishEvent } from "./bus";
 import { setGatewayStatus, type GatewayStatus } from "./gateway-status";
 import { recordSessionError } from "./agent-errors";
-import type { WorkspaceEventAction, WorkspaceEventArea } from "./types";
+import {
+  recordSessionLifecycle,
+  recordSessionTool,
+} from "./session-activity";
+import type {
+  WorkspaceEventAction,
+  WorkspaceEventArea,
+  WorkspaceEventMeta,
+} from "./types";
 
 /**
  * Server-side adapter: opens a loopback WebSocket to the OpenClaw gateway as a
@@ -134,6 +142,7 @@ interface MappedEvent {
   path: string;
   text: string;
   slug?: string;
+  meta?: WorkspaceEventMeta;
 }
 
 function mapBroadcast(event: string, payload: unknown): MappedEvent | null {
@@ -157,20 +166,54 @@ function mapBroadcast(event: string, payload: unknown): MappedEvent | null {
           action: "tool-call",
           path: data.sessionKey ?? p.sessionKey ?? p.runId ?? "",
           text: `tool: ${title}`,
+          meta: { tool: data.name ?? title },
         };
       }
-      // Lifecycle errors → run-level failure. These are the cleanest
-      // signal that an agent run actually broke. Fed into the HP error
-      // counter and surfaced on the EventLog.
-      if (stream === "lifecycle" && data.phase === "error") {
+      // Lifecycle frames → surface run state for the per-session vitals
+      // strip. Errors additionally feed the HP counter.
+      if (stream === "lifecycle" && data.phase) {
         const sessionKey = data.sessionKey ?? p.sessionKey ?? "";
-        if (sessionKey) recordSessionError(sessionKey, "lifecycle");
-        const detail = data.error ? shortenTitle(data.error, 60) : "run failed";
+        const phase = data.phase;
+        if (
+          sessionKey &&
+          (phase === "start" || phase === "end" || phase === "error")
+        ) {
+          recordSessionLifecycle(
+            sessionKey,
+            phase,
+            phase === "error" ? data.error : data.name,
+          );
+        }
+        if (phase === "error") {
+          if (sessionKey) recordSessionError(sessionKey, "lifecycle");
+          const detail = data.error
+            ? shortenTitle(data.error, 60)
+            : "run failed";
+          return {
+            area: "agent",
+            action: "error",
+            path: sessionKey || p.runId || "",
+            text: `run error: ${detail}`,
+            meta: { lifecycle: "error" },
+          };
+        }
+        // start/end: don't spam the activity tail (start arrives on every
+        // turn) but do propagate via meta on a low-noise event so the
+        // vitals client can derive run state. We piggyback on the
+        // `agent` area with action: "task-start" / "task-end".
         return {
           area: "agent",
-          action: "error",
+          action: phase === "start" ? "task-start" : "task-end",
           path: sessionKey || p.runId || "",
-          text: `run error: ${detail}`,
+          // Empty text — lifecycle ticks are noise in the EventLog.
+          // The store still drops these into the buffer (for sessionKey
+          // filter consumers), but EventLog visually swallows blank
+          // entries. (Confirmed below by extending toLogEvents.)
+          text: "",
+          meta: {
+            lifecycle: phase === "start" ? "start" : "end",
+            tool: typeof data.name === "string" ? data.name : undefined,
+          },
         };
       }
       // Skip `command` and `command_output` streams — they're sub-frames
@@ -223,8 +266,9 @@ function mapBroadcast(event: string, payload: unknown): MappedEvent | null {
       const name = data.name ?? "unknown";
       const isError = data.isError === true;
 
-      if (isError && sessionKey) {
-        recordSessionError(sessionKey, "tool");
+      if (sessionKey) {
+        recordSessionTool(sessionKey, name, phase, isError);
+        if (isError) recordSessionError(sessionKey, "tool");
       }
 
       return {
@@ -232,6 +276,7 @@ function mapBroadcast(event: string, payload: unknown): MappedEvent | null {
         action: isError ? "error" : "tool-result",
         path: sessionKey,
         text: `tool result: ${name}${isError ? " (error)" : ""}`,
+        meta: { tool: name, toolPhase: phase, isError },
       };
     }
 

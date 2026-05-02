@@ -37,6 +37,26 @@ export type WorkspaceEventAction =
   | "task-start"
   | "task-end";
 
+/**
+ * Optional structured payload riding alongside the human-readable `text`.
+ * The EventLog primitive ignores it; the live vitals strip on
+ * `/team/[slug]` uses it to derive recent tool calls + run state from the
+ * SSE stream without a second transport.
+ *
+ * Shape is intentionally narrow: only what the gateway adapter has
+ * already extracted. Nothing free-form.
+ */
+export interface WorkspaceEventMeta {
+  /** Tool name on `session.tool` result / `agent` tool start frames. */
+  tool?: string;
+  /** Lifecycle phase on `agent` lifecycle frames: start | end | error. */
+  lifecycle?: "start" | "end" | "error";
+  /** Tool result phase — only `result` today, kept for forward-compat. */
+  toolPhase?: string;
+  /** True when the tool result frame carried `isError: true`. */
+  isError?: boolean;
+}
+
 export interface WorkspaceEvent {
   /** Monotonic per-process id; lets clients dedupe across reconnects. */
   id: number;
@@ -52,4 +72,6 @@ export interface WorkspaceEvent {
   slug?: string;
   /** Human-readable one-liner for the EventLog. */
   text: string;
+  /** Optional structured payload — see `WorkspaceEventMeta`. */
+  meta?: WorkspaceEventMeta;
 }
