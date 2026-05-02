@@ -45,6 +45,10 @@ function projectStatusKind(
 function CrewCard({ c, stats }: { c: CrewMember; stats?: AgentStats }) {
   const hpVal = stats?.hp ?? 0;
   const mpVal = stats?.mp ?? 0;
+  const hpTitle =
+    stats?.hp != null && stats.hpErrors != null && stats.hpWindowMs
+      ? `HP · ${stats.hpErrors} error${stats.hpErrors === 1 ? "" : "s"} in last ${Math.round(stats.hpWindowMs / 60_000)}m`
+      : undefined;
   return (
     <Link
       href={`/team/${c.slug}`}
@@ -68,7 +72,14 @@ function CrewCard({ c, stats }: { c: CrewMember; stats?: AgentStats }) {
               data when the crew member is backed by a resolvable agent
               session; otherwise both fall back to 0 (no data). */}
           <div className="space-y-1 pt-0.5">
-            <StatBar variant="hp" label="HP" value={hpVal} max={100} showNumeric={false} />
+            <StatBar
+              variant="hp"
+              label="HP"
+              value={hpVal}
+              max={100}
+              showNumeric={false}
+              title={hpTitle}
+            />
             <StatBar variant="mp" label="MP" value={mpVal} max={100} showNumeric={false} />
           </div>
         </div>

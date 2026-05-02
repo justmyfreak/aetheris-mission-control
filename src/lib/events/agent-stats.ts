@@ -1,14 +1,17 @@
 import "server-only";
 import { gatewayCall, gatewayConnected } from "./gateway-adapter";
+import { hpForSession, HP_WINDOW_MS } from "./agent-errors";
 
 /**
  * Per-agent runtime stats — HP (recent error rate) and MP (context headroom).
  *
  * Read paths today:
- * - **HP** = recent error rate. The adapter doesn't yet emit a structured
- *   error signal we can roll against, so v1 returns 100 (clean) whenever
- *   the agent is reachable and downgrades on connection loss. TODO: count
- *   `session.tool ok=false` once those frames arrive in the bus.
+ * - **HP** = `100 − 10 × errors_in_last_15min`, clamped 0..100. Errors are
+ *   counted per gateway `sessionKey` from the gateway-adapter as it sees
+ *   them. Each error ages out 15min after it happened, so HP heals on
+ *   its own. Sources: `session.tool` frames with `data.isError === true`
+ *   (tool failure) and `agent` `lifecycle` frames with `phase === "error"`
+ *   (run failure). See ./agent-errors.ts for rationale.
  * - **MP** = context headroom. Pulled from the gateway's
  *   `sessions.usage.timeseries` for the agent's primary session. The
  *   most recent point's `input + cacheRead + cacheWrite` is the live
@@ -28,6 +31,10 @@ export interface AgentStats {
   sessionKey: string | null;
   /** 0..100 health, or null when no data. */
   hp: number | null;
+  /** Recent error count feeding HP (for tooltips). */
+  hpErrors?: number;
+  /** Window (ms) the error count is rolled over. */
+  hpWindowMs?: number;
   /** 0..100 context headroom %, or null when no data. */
   mp: number | null;
   /** Most recent prompt size (tokens) for diagnostics. */
@@ -145,9 +152,10 @@ export async function statsForCrew(slug: string): Promise<AgentStats> {
   }
   if (!session) return empty;
 
-  // HP: v1 — gateway reachable + session resolved → 100. Will be replaced
-  // with rolling error rate once we instrument tool-result errors.
-  const hp = 100;
+  // HP: rolling 15-min error window for this session.
+  // (Empty window → 100 / clean, no fabrication: a session that has
+  // never been observed has 0 errors, which is the same outcome.)
+  const { hp, errors: hpErrors } = hpForSession(session.key);
 
   // MP: pull the timeseries and read the last point.
   let contextTokens: number | undefined;
@@ -178,6 +186,8 @@ export async function statsForCrew(slug: string): Promise<AgentStats> {
     slug,
     sessionKey: session.key,
     hp,
+    hpErrors,
+    hpWindowMs: HP_WINDOW_MS,
     mp,
     contextTokens,
     contextWindow: win,

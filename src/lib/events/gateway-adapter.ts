@@ -5,6 +5,7 @@ import os from "node:os";
 import WebSocket from "ws";
 import { publishEvent } from "./bus";
 import { setGatewayStatus, type GatewayStatus } from "./gateway-status";
+import { recordSessionError } from "./agent-errors";
 import type { WorkspaceEventAction, WorkspaceEventArea } from "./types";
 
 /**
@@ -89,6 +90,7 @@ function resolveConfig(): ResolvedConfig {
 type AgentItemPayload = {
   runId?: string;
   stream?: string;
+  sessionKey?: string;
   data?: {
     itemId?: string;
     phase?: string;
@@ -96,6 +98,10 @@ type AgentItemPayload = {
     title?: string;
     sessionKey?: string;
     sessionId?: string;
+    name?: string;
+    isError?: boolean;
+    error?: string;
+    aborted?: boolean;
   };
 };
 
@@ -149,8 +155,22 @@ function mapBroadcast(event: string, payload: unknown): MappedEvent | null {
         return {
           area: "agent",
           action: "tool-call",
-          path: data.sessionKey ?? p.runId ?? "",
+          path: data.sessionKey ?? p.sessionKey ?? p.runId ?? "",
           text: `tool: ${title}`,
+        };
+      }
+      // Lifecycle errors → run-level failure. These are the cleanest
+      // signal that an agent run actually broke. Fed into the HP error
+      // counter and surfaced on the EventLog.
+      if (stream === "lifecycle" && data.phase === "error") {
+        const sessionKey = data.sessionKey ?? p.sessionKey ?? "";
+        if (sessionKey) recordSessionError(sessionKey, "lifecycle");
+        const detail = data.error ? shortenTitle(data.error, 60) : "run failed";
+        return {
+          area: "agent",
+          action: "error",
+          path: sessionKey || p.runId || "",
+          text: `run error: ${detail}`,
         };
       }
       // Skip `command` and `command_output` streams — they're sub-frames
@@ -187,16 +207,31 @@ function mapBroadcast(event: string, payload: unknown): MappedEvent | null {
     }
 
     case "session.tool": {
-      const p = payload as {
-        sessionKey?: string;
-        name?: string;
-        ok?: boolean;
-      };
+      // Same payload as `agent` tool events but session-scoped. This is
+      // our canonical signal for *tool failures* per session (HP errors)
+      // because `data.isError` is reliable on the terminal frame.
+      //
+      // Observed phases (gateway runtime, May 2026): `start`, `update`,
+      // `result`. The `result` frame is terminal and carries
+      // `isError: boolean`. We only act on `result`.
+      const p = payload as AgentItemPayload;
+      const data = p.data;
+      if (!data) return null;
+      const phase = data.phase;
+      if (phase !== "result") return null;
+      const sessionKey = data.sessionKey ?? p.sessionKey ?? "";
+      const name = data.name ?? "unknown";
+      const isError = data.isError === true;
+
+      if (isError && sessionKey) {
+        recordSessionError(sessionKey, "tool");
+      }
+
       return {
         area: "session",
-        action: p.ok === false ? "tool-result" : "tool-result",
-        path: p.sessionKey ?? "",
-        text: `tool result: ${p.name ?? "unknown"}${p.ok === false ? " (error)" : ""}`,
+        action: isError ? "error" : "tool-result",
+        path: sessionKey,
+        text: `tool result: ${name}${isError ? " (error)" : ""}`,
       };
     }
 
@@ -465,6 +500,18 @@ class GatewayAdapter {
   private onHelloOk(): void {
     this.connectedAt = Date.now();
     this.publishStatus("connected", "gateway: connected");
+    // Subscribe to session-scoped events so we receive `session.tool`
+    // (with `data.isError`) and `sessions.changed` frames. Without this,
+    // the gateway only sends us `agent` broadcasts — enough for the
+    // EventLog tail but not for per-session error attribution.
+    this.call<{ subscribed?: boolean }>("sessions.subscribe", {}).catch(
+      (err) => {
+        this.publishStatus(
+          "error",
+          `gateway: sessions.subscribe failed · ${err instanceof Error ? err.message : String(err)}`,
+        );
+      },
+    );
   }
 
   private handleBroadcast(event: string, payload: unknown): void {

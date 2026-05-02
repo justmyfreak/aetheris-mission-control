@@ -49,6 +49,10 @@ export default async function TeamPage() {
               const hpVal = s?.hp ?? 0;
               const mpVal = s?.mp ?? 0;
               const hasLive = s?.hp != null || s?.mp != null;
+              const hpTitle =
+                s?.hp != null && s.hpErrors != null && s.hpWindowMs
+                  ? `HP · ${s.hpErrors} error${s.hpErrors === 1 ? "" : "s"} in last ${Math.round(s.hpWindowMs / 60_000)}m`
+                  : undefined;
               return (
               <Link
                 key={c.slug}
@@ -84,7 +88,14 @@ export default async function TeamPage() {
                       gateway-resolvable agent session — see
                       src/lib/events/agent-stats.ts. */}
                   <div className="space-y-1.5 pt-1">
-                    <StatBar variant="hp" label="HP" value={hpVal} max={100} showNumeric={hasLive} />
+                    <StatBar
+                      variant="hp"
+                      label="HP"
+                      value={hpVal}
+                      max={100}
+                      showNumeric={hasLive}
+                      title={hpTitle}
+                    />
                     <StatBar variant="mp" label="MP" value={mpVal} max={100} showNumeric={hasLive} />
                   </div>
 

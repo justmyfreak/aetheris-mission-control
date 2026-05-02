@@ -10,6 +10,12 @@ export interface StatBarProps {
   variant: StatVariant;
   showNumeric?: boolean;
   className?: string;
+  /**
+   * Optional native-browser tooltip for the bar. Used by HP variants on
+   * /team and /overview to surface the rolling error count + window
+   * without bringing in a new tooltip primitive.
+   */
+  title?: string;
 }
 
 const variantFill: Record<StatVariant, string> = {
@@ -32,13 +38,14 @@ export function StatBar({
   variant,
   showNumeric = true,
   className,
+  title,
 }: StatBarProps) {
   const safeMax = Math.max(1, max);
   const clamped = Math.max(0, Math.min(value, safeMax));
   const pct = (clamped / safeMax) * 100;
 
   return (
-    <div className={cn("flex w-full items-center gap-2", className)}>
+    <div className={cn("flex w-full items-center gap-2", className)} title={title}>
       {label ? (
         <span className="font-pixel w-8 text-[9px] uppercase text-flame-400">
           {label}
