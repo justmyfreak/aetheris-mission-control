@@ -4,6 +4,13 @@ import "server-only";
  * Rolling per-session error counter — feeds the HP stat on the Team /
  * Overview screens.
  *
+ * Sibling of `./session-activity.ts`. Split of responsibility:
+ *  - this file owns the rolling 15-min error window (counts only) that
+ *    drives HP.
+ *  - `session-activity.ts` owns the human-readable activity tail: recent
+ *    tool calls, derived run state, and the list of sessionKeys we've
+ *    seen (used by the `/sessions` debug index).
+ *
  * Records timestamps of agent-attributable error frames keyed by gateway
  * `sessionKey`. Old entries age out automatically so HP "heals" without
  * any external reset.

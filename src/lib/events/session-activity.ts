@@ -1,10 +1,15 @@
 import "server-only";
+import { errorCountInWindow } from "./agent-errors";
 
 /**
  * Per-session activity ringbuffer — feeds the live vitals on
- * `/team/[slug]`. Sibling of `agent-errors.ts`; that file owns the
- * HP error window, this file owns the human-readable activity tail
- * (recent tool calls + current run state).
+ * `/team/[slug]` and the `/sessions` debug index.
+ *
+ * Sibling of `./agent-errors.ts`. Split of responsibility:
+ *  - `agent-errors.ts` owns the rolling 15-min error window that drives
+ *    HP. Counts only.
+ *  - this file owns the human-readable activity tail: recent tool calls,
+ *    derived run state, and the union of sessionKeys we've ever seen.
  *
  * State kept:
  *  - `recentTools[sessionKey]` — last `RECENT_TOOLS_CAP` tool result
@@ -151,4 +156,47 @@ export function lastErrorTsForSession(sessionKey: string): number | null {
     if (arr[i].isError) return arr[i].ts;
   }
   return null;
+}
+
+export interface SessionSummary {
+  sessionKey: string;
+  /** Last activity ts we've seen for this session (any frame). */
+  lastActivityTs: number;
+  /** Current derived run state. */
+  runState: RunState;
+  /** Recent error count inside the rolling HP window. */
+  recentErrors: number;
+  /** Last tool name we saw, if any. */
+  lastTool?: string;
+}
+
+/**
+ * Enumerate every sessionKey the gateway adapter has touched in this
+ * process. Drawn from the ringbuffer + run-state maps — never
+ * fabricated. Empty list when the adapter hasn't seen anything yet.
+ *
+ * Used by the `/sessions` debug index. No filtering, no sorting — caller
+ * decides.
+ */
+export function listSessionSummaries(): SessionSummary[] {
+  const keys = new Set<string>();
+  for (const k of buckets.recentTools.keys()) keys.add(k);
+  for (const k of buckets.runState.keys()) keys.add(k);
+
+  const out: SessionSummary[] = [];
+  for (const key of keys) {
+    const tools = buckets.recentTools.get(key);
+    const run = buckets.runState.get(key);
+    const lastTool = tools && tools.length > 0 ? tools[tools.length - 1] : null;
+    const lastToolTs = lastTool ? lastTool.ts : 0;
+    const lastRunTs = run ? run.ts : 0;
+    out.push({
+      sessionKey: key,
+      lastActivityTs: Math.max(lastToolTs, lastRunTs),
+      runState: run ?? { phase: "idle", ts: 0 },
+      recentErrors: errorCountInWindow(key),
+      lastTool: lastTool?.name,
+    });
+  }
+  return out;
 }
