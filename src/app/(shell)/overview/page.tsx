@@ -6,6 +6,7 @@ import { StatBar } from "@/components/primitives/stat-bar";
 import { LiveEventLog } from "@/components/primitives/live-event-log";
 import { listCrew, type CrewMember } from "@/lib/data/team";
 import { listProjects, type ProjectEntry } from "@/lib/data/projects";
+import { statsForAll, type AgentStats } from "@/lib/events/agent-stats";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,9 @@ function projectStatusKind(
   }
 }
 
-function CrewCard({ c }: { c: CrewMember }) {
+function CrewCard({ c, stats }: { c: CrewMember; stats?: AgentStats }) {
+  const hpVal = stats?.hp ?? 0;
+  const mpVal = stats?.mp ?? 0;
   return (
     <Link
       href={`/team/${c.slug}`}
@@ -61,10 +64,12 @@ function CrewCard({ c }: { c: CrewMember }) {
             ) : null}
           </div>
           <p className="truncate text-bone-100/75">{c.role}</p>
-          {/* TODO(later): real HP/MP from workload metrics. */}
+          {/* HP = recent error rate, MP = context-window headroom %. Real
+              data when the crew member is backed by a resolvable agent
+              session; otherwise both fall back to 0 (no data). */}
           <div className="space-y-1 pt-0.5">
-            <StatBar variant="hp" label="HP" value={0} max={100} showNumeric={false} />
-            <StatBar variant="mp" label="MP" value={0} max={100} showNumeric={false} />
+            <StatBar variant="hp" label="HP" value={hpVal} max={100} showNumeric={false} />
+            <StatBar variant="mp" label="MP" value={mpVal} max={100} showNumeric={false} />
           </div>
         </div>
       </Panel>
@@ -115,6 +120,7 @@ function ActiveProjectPanel({ p }: { p: ProjectEntry }) {
 
 export default async function OverviewPage() {
   const [crew, projects] = await Promise.all([listCrew(), listProjects()]);
+  const stats = await statsForAll(crew.map((c) => c.slug));
   const activeCrew = crew.filter((c) => c.status === "active");
   const activeProjects = projects.filter((p) => p.status === "active");
   const headline = activeProjects[0];
@@ -140,7 +146,7 @@ export default async function OverviewPage() {
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {crew.map((c) => (
-                <CrewCard key={c.slug} c={c} />
+                <CrewCard key={c.slug} c={c} stats={stats[c.slug]} />
               ))}
             </div>
           )}

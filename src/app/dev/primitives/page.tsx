@@ -6,6 +6,8 @@ import { StatBar } from "@/components/primitives/stat-bar";
 import { NavItem } from "@/components/primitives/nav-item";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { EventLog, type LogEvent } from "@/components/primitives/event-log";
+import { Markdown } from "@/components/primitives/markdown";
+import { Breadcrumb } from "@/components/primitives/breadcrumb";
 
 const seedEvents: LogEvent[] = [
   {
@@ -161,6 +163,70 @@ export default function PrimitivesShowcasePage() {
         >
           ▶ Push event
         </button>
+      </section>
+
+      {/* Breadcrumb */}
+      <section className="space-y-3">
+        <h2 className="font-pixel text-[11px] uppercase tracking-widest text-flame-400">
+          &lt;Breadcrumb&gt;
+        </h2>
+        <Panel title="Detail-route header rail">
+          <div className="space-y-3">
+            <Breadcrumb
+              items={[
+                { label: "Memory", href: "#memory" },
+                { label: "2026-05-02" },
+              ]}
+            />
+            <Breadcrumb
+              items={[
+                { label: "Projects", href: "#projects" },
+                { label: "Aetheris Mission Control", href: "#projects/aetheris" },
+                { label: "Step 4 · gateway adapter" },
+              ]}
+            />
+            <Breadcrumb items={[{ label: "Overview" }]} />
+          </div>
+        </Panel>
+      </section>
+
+      {/* Markdown */}
+      <section className="space-y-3">
+        <h2 className="font-pixel text-[11px] uppercase tracking-widest text-flame-400">
+          &lt;Markdown&gt;
+        </h2>
+        <Panel title="Themed markdown renderer">
+          <Markdown>
+            {`# Mission status
+
+This is **the themed markdown renderer**. It backs the crew
+mandate body, project briefs, and any free-form workspace prose.
+
+## Lists
+
+- Headings get the flame uppercase treatment.
+- Inline \`code\` lights up indigo.
+- Links are [cyan and underlined](#).
+
+## Code
+
+\`\`\`ts
+function stat(): "ok" | "down" {
+  return gatewayConnected() ? "ok" : "down";
+}
+\`\`\`
+
+## Tables
+
+| Field | Meaning |
+| ----- | ------- |
+| HP    | recent error rate (100 = clean) |
+| MP    | remaining context window % |
+
+> Quote blocks pick up the gold accent and a subtle inset rule.
+`}
+          </Markdown>
+        </Panel>
       </section>
     </main>
   );

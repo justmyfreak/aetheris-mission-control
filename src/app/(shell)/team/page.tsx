@@ -5,6 +5,7 @@ import { StatusDot } from "@/components/primitives/status-dot";
 import { StatBar } from "@/components/primitives/stat-bar";
 import { LiveEventLog } from "@/components/primitives/live-event-log";
 import { listCrew } from "@/lib/data/team";
+import { statsForAll, type AgentStats } from "@/lib/events/agent-stats";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ function crewStatusKind(
 export default async function TeamPage() {
   const crew = await listCrew();
   const active = crew.filter((c) => c.status === "active").length;
+  const stats = await statsForAll(crew.map((c) => c.slug));
 
   return (
     <>
@@ -42,7 +44,12 @@ export default async function TeamPage() {
           </Panel>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {crew.map((c) => (
+            {crew.map((c) => {
+              const s: AgentStats | undefined = stats[c.slug];
+              const hpVal = s?.hp ?? 0;
+              const mpVal = s?.mp ?? 0;
+              const hasLive = s?.hp != null || s?.mp != null;
+              return (
               <Link
                 key={c.slug}
                 href={`/team/${c.slug}`}
@@ -71,12 +78,14 @@ export default async function TeamPage() {
 
                   <p className="text-bone-100/80">{c.role}</p>
 
-                  {/* TODO(step-3): real HP/MP/MAG sourced from crew workload metrics.
-                      Placeholder bars are static structure only — value=0 reads as
-                      "no data" not as "fake data". */}
+                  {/* HP = recent error rate (100 = clean). MP = remaining
+                      context window % for the agent's primary session.
+                      Both null until the crew member is backed by a real
+                      gateway-resolvable agent session — see
+                      src/lib/events/agent-stats.ts. */}
                   <div className="space-y-1.5 pt-1">
-                    <StatBar variant="hp" label="HP" value={0} max={100} showNumeric={false} />
-                    <StatBar variant="mp" label="MP" value={0} max={100} showNumeric={false} />
+                    <StatBar variant="hp" label="HP" value={hpVal} max={100} showNumeric={hasLive} />
+                    <StatBar variant="mp" label="MP" value={mpVal} max={100} showNumeric={hasLive} />
                   </div>
 
                   {c.model ? (
@@ -87,7 +96,8 @@ export default async function TeamPage() {
                 </div>
               </Panel>
               </Link>
-            ))}
+              );
+            })}
           </div>
         )}
 
