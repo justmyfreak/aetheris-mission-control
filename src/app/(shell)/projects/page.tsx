@@ -1,6 +1,7 @@
 import { Topbar } from "@/components/shell/topbar";
 import { Panel } from "@/components/primitives/panel";
 import { StatusDot } from "@/components/primitives/status-dot";
+import { LiveEventLog } from "@/components/primitives/live-event-log";
 import { listProjects } from "@/lib/data/projects";
 
 export const dynamic = "force-dynamic";
@@ -81,7 +82,11 @@ export default async function ProjectsPage() {
           </div>
         )}
 
-        {/* TODO(step-3): per-project detail view with log timeline + linked memory entries. */}
+        <Panel title="Projects · live">
+          <LiveEventLog area="projects" limit={50} />
+        </Panel>
+
+        {/* TODO(step-3b): per-project detail view with log timeline + linked memory entries. */}
       </div>
     </>
   );

@@ -2,6 +2,7 @@ import { Topbar } from "@/components/shell/topbar";
 import { Panel } from "@/components/primitives/panel";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { StatBar } from "@/components/primitives/stat-bar";
+import { LiveEventLog } from "@/components/primitives/live-event-log";
 import { listCrew } from "@/lib/data/team";
 
 export const dynamic = "force-dynamic";
@@ -84,8 +85,12 @@ export default async function TeamPage() {
           </div>
         )}
 
-        {/* TODO(step-3): per-crew detail view with mandate/style/boundaries body. */}
-        {/* TODO(step-3): live activity (last action, current task) once promoted to agents. */}
+        <Panel title="Crew · live">
+          <LiveEventLog area="crew" limit={50} />
+        </Panel>
+
+        {/* TODO(step-3b): per-crew detail view with mandate/style/boundaries body. */}
+        {/* TODO(later): live activity (last action, current task) once promoted to agents. */}
       </div>
     </>
   );

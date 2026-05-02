@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Panel } from "@/components/primitives/panel";
 import { NavItem } from "@/components/primitives/nav-item";
 import { StatusDot } from "@/components/primitives/status-dot";
+import { useEventsStatus } from "@/lib/events/use-events";
 
 interface NavLink {
   label: string;
@@ -24,6 +25,22 @@ const NAV: NavLink[] = [
  */
 export function Sidebar() {
   const pathname = usePathname() ?? "/";
+  const streamStatus = useEventsStatus();
+
+  const linkLabel =
+    streamStatus === "open"
+      ? "workspace: live"
+      : streamStatus === "connecting"
+        ? "workspace: linking"
+        : streamStatus === "closed"
+          ? "workspace: closed"
+          : "workspace: idle";
+  const linkDot =
+    streamStatus === "open"
+      ? "active"
+      : streamStatus === "connecting"
+        ? "proposed"
+        : "idle";
 
   const isActive = (href: string): boolean => {
     if (href === "/") return pathname === "/";
@@ -57,12 +74,11 @@ export function Sidebar() {
 
       <div className="grow" />
 
-      {/* Footer status — placeholder for live gateway link in step 3+ */}
       <Panel title="System" variant="muted">
         <div className="flex flex-col gap-2 font-mono text-[11px]">
-          <StatusDot status="idle" label="gateway: offline" />
+          <StatusDot status={linkDot as "active" | "idle" | "proposed"} label={linkLabel} />
           <span className="font-pixel text-[8px] uppercase tracking-widest text-bone-100/40">
-            ws link → step 3
+            sse · /api/events
           </span>
         </div>
       </Panel>

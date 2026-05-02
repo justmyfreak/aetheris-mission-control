@@ -1,5 +1,6 @@
 import { Topbar } from "@/components/shell/topbar";
 import { Panel } from "@/components/primitives/panel";
+import { LiveEventLog } from "@/components/primitives/live-event-log";
 import { listDocs } from "@/lib/data/docs";
 
 export const dynamic = "force-dynamic";
@@ -37,8 +38,12 @@ export default async function DocsPage() {
           )}
         </Panel>
 
-        {/* TODO(step-3): full-text search (fuse.js) + tag filter sidebar. */}
-        {/* TODO(step-3): rendered markdown view with react-markdown + remark-gfm. */}
+        <Panel title="Docs · live">
+          <LiveEventLog area="docs" limit={50} />
+        </Panel>
+
+        {/* TODO(step-3b): rendered markdown view with react-markdown + remark-gfm. */}
+        {/* TODO(later): full-text search (fuse.js) + tag filter sidebar. */}
       </div>
     </>
   );

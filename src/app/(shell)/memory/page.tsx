@@ -1,5 +1,6 @@
 import { Topbar } from "@/components/shell/topbar";
 import { Panel } from "@/components/primitives/panel";
+import { LiveEventLog } from "@/components/primitives/live-event-log";
 import { listMemoryEntries } from "@/lib/data/memory";
 
 export const dynamic = "force-dynamic";
@@ -46,8 +47,11 @@ export default async function MemoryPage() {
           )}
         </Panel>
 
-        {/* TODO(step-3): selected-entry pane with rendered markdown + frontmatter. */}
-        {/* TODO(step-3): EventLog tail of recent agent writes via WS. */}
+        <Panel title="Memory · live">
+          <LiveEventLog area="memory" limit={50} />
+        </Panel>
+
+        {/* TODO(step-3b): selected-entry pane with rendered markdown + frontmatter. */}
       </div>
     </>
   );
