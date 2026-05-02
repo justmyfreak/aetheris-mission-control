@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Topbar } from "@/components/shell/topbar";
 import { Panel } from "@/components/primitives/panel";
 import { LiveEventLog } from "@/components/primitives/live-event-log";
@@ -33,14 +34,18 @@ export default async function MemoryPage() {
           ) : (
             <ul className="divide-y divide-gold-900/40 font-mono text-[12px]">
               {entries.map((e) => (
-                <li
-                  key={e.slug}
-                  className="flex items-center justify-between gap-4 py-2"
-                >
-                  <span className="text-bone-100">{e.slug}</span>
-                  <span className="font-pixel text-[9px] uppercase tracking-widest text-bone-100/50">
-                    {formatBytes(e.size)} · {formatDate(e.mtime)}
-                  </span>
+                <li key={e.slug}>
+                  <Link
+                    href={`/memory/${e.slug}`}
+                    className="flex items-center justify-between gap-4 py-2 hover:bg-obsidian-900/40"
+                  >
+                    <span className="text-bone-100 hover:text-flame-400">
+                      {e.slug}
+                    </span>
+                    <span className="font-pixel text-[9px] uppercase tracking-widest text-bone-100/50">
+                      {formatBytes(e.size)} · {formatDate(e.mtime)}
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>

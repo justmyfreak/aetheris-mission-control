@@ -13,6 +13,7 @@ interface NavLink {
 }
 
 const NAV: NavLink[] = [
+  { label: "Overview", href: "/overview" },
   { label: "Memory", href: "/memory" },
   { label: "Docs", href: "/docs" },
   { label: "Projects", href: "/projects" },

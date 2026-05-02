@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Topbar } from "@/components/shell/topbar";
 import { Panel } from "@/components/primitives/panel";
 import { StatusDot } from "@/components/primitives/status-dot";
@@ -42,8 +43,12 @@ export default async function TeamPage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {crew.map((c) => (
-              <Panel
+              <Link
                 key={c.slug}
+                href={`/team/${c.slug}`}
+                className="block transition-transform hover:-translate-y-[1px]"
+              >
+              <Panel
                 title={`${c.emoji ?? "•"}  ${c.name}`}
                 variant={c.status === "active" ? "active" : "muted"}
               >
@@ -81,6 +86,7 @@ export default async function TeamPage() {
                   ) : null}
                 </div>
               </Panel>
+              </Link>
             ))}
           </div>
         )}

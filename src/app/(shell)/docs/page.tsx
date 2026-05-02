@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Topbar } from "@/components/shell/topbar";
 import { Panel } from "@/components/primitives/panel";
 import { LiveEventLog } from "@/components/primitives/live-event-log";
@@ -24,14 +25,18 @@ export default async function DocsPage() {
           ) : (
             <ul className="divide-y divide-gold-900/40 font-mono text-[12px]">
               {docs.map((d) => (
-                <li
-                  key={d.slug}
-                  className="flex items-center justify-between gap-4 py-2"
-                >
-                  <span className="text-bone-100">{d.slug}</span>
-                  <span className="font-pixel text-[9px] uppercase tracking-widest text-bone-100/50">
-                    {(d.size / 1024).toFixed(1)} KB
-                  </span>
+                <li key={d.slug}>
+                  <Link
+                    href={`/docs/${d.slug}`}
+                    className="flex items-center justify-between gap-4 py-2 hover:bg-obsidian-900/40"
+                  >
+                    <span className="text-bone-100 hover:text-flame-400">
+                      {d.slug}
+                    </span>
+                    <span className="font-pixel text-[9px] uppercase tracking-widest text-bone-100/50">
+                      {(d.size / 1024).toFixed(1)} KB
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>

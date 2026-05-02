@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Topbar } from "@/components/shell/topbar";
 import { Panel } from "@/components/primitives/panel";
 import { StatusDot } from "@/components/primitives/status-dot";
@@ -41,8 +42,12 @@ export default async function ProjectsPage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {projects.map((p) => (
-              <Panel
+              <Link
                 key={p.slug}
+                href={`/projects/${p.slug}`}
+                className="block transition-transform hover:-translate-y-[1px]"
+              >
+              <Panel
                 title={p.title}
                 variant={p.status === "active" ? "active" : "default"}
               >
@@ -78,6 +83,7 @@ export default async function ProjectsPage() {
                   </div>
                 </div>
               </Panel>
+              </Link>
             ))}
           </div>
         )}

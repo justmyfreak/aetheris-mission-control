@@ -3,6 +3,8 @@ import path from "node:path";
 import matter from "gray-matter";
 import { workspacePath } from "@/lib/workspace";
 
+const SLUG_RE = /^[A-Za-z0-9_-]+$/;
+
 /** See projects.ts — gray-matter YAML produces Date for bare ISO dates. */
 function toIsoDate(v: unknown): string | undefined {
   if (v instanceof Date) return v.toISOString().slice(0, 10);
@@ -74,4 +76,38 @@ export async function listCrew(): Promise<CrewMember[]> {
     if (sa !== sb) return sa - sb;
     return a.name.localeCompare(b.name);
   });
+}
+
+export interface CrewDocument extends CrewMember {
+  body: string;
+  mtime: number;
+}
+
+export async function getCrewMember(
+  slug: string,
+): Promise<CrewDocument | null> {
+  if (!SLUG_RE.test(slug)) return null;
+  const full = path.join(workspacePath("crew"), `${slug}.md`);
+  try {
+    const [raw, stat] = await Promise.all([
+      fs.readFile(full, "utf8"),
+      fs.stat(full),
+    ]);
+    const { data, content } = matter(raw);
+    return {
+      slug,
+      name: (data.name as string) ?? slug,
+      role: (data.role as string) ?? "",
+      emoji: data.emoji as string | undefined,
+      status: (data.status as string) ?? "proposed",
+      model: data.model as string | undefined,
+      promotedToAgent: Boolean(data.promoted_to_agent),
+      created: toIsoDate(data.created),
+      body: content,
+      mtime: stat.mtimeMs,
+    };
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
 }
